@@ -22,6 +22,7 @@ using ComfyDock.Omni;
 using ComfyDock.RunningHub;
 using ComfyDock.Rvc;
 using ComfyDock.Shortcut;
+using ComfyDock.Sovits;
 using ComfyDock.Store;
 using ComfyDock.Tagger;
 using ComfyDock.Tts;
@@ -134,6 +135,24 @@ public static class Program
                 options.VitsVcAudio,
                 0,
                 1).ConfigureAwait(false);
+        }
+
+        // [段0e3] SoVITS（GPT-SoVITS v5）自检 CLI——起常驻 worker 加载 + 合成一句后打印结果并退出
+        if (options.SovitsSelfTest.Length > 0)
+        {
+            return await SoVitsCli.RunAsync(
+                options.SovitsSelfTest,
+                options.SovitsPython,
+                options.SovitsScript,
+                options.SovitsModels,
+                options.SovitsGpt,
+                options.SovitsSovits,
+                options.SovitsRefAudio,
+                options.SovitsPromptText,
+                options.SovitsPromptLang,
+                options.SovitsText,
+                options.SovitsTextLang,
+                options.SovitsOutDir).ConfigureAwait(false);
         }
 
         if (options.OmniSelfTest.Length > 0)
@@ -261,12 +280,23 @@ public static class Program
         // 桥接 VITS-VC：模型与目标说话人归 RVC 页签配置；VITS 只提供运行面（路径 / 名册 / F0 查询）
         rvc.SetVitsRuntimeSource(() => vits.BridgeRuntime());
 
+        // [段3h] 本地生成（GPT-SoVITS v5）——语音克隆合成；模型住 ComfyUI\models\SoVITS，推理借 python_embeded
+        var sovits = new SoVitsService(
+            new SoVitsConfig
+            {
+                PythonPath = options.SovitsPython,
+                ScriptPath = options.SovitsScript,
+                ModelsRoot = options.SovitsModels,
+            },
+            options.DataDir,
+            options.SovitsOutDir);
+
         WebApplicationBuilder builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:" + options.Port);
 
         WebApplication app = builder.Build();
-        MapEndpoints(app, options, store, service, registry, shell, hub, gateway, local, rh, moss, tts, tagger, rvc, omni, vits);
+        MapEndpoints(app, options, store, service, registry, shell, hub, gateway, local, rh, moss, tts, tagger, rvc, omni, vits, sovits);
 
         await app.StartAsync().ConfigureAwait(false);
 
@@ -301,6 +331,7 @@ public static class Program
     /// <param name="rvc">本地生成（RVC 变声）服务。</param>
     /// <param name="omni">本地生成（Qwen3-Omni 转写）服务。</param>
     /// <param name="vits">本地生成（VITS 语音合成 / 语音转换）服务。</param>
+    /// <param name="sovits">本地生成（GPT-SoVITS v5 语音克隆）服务。</param>
     private static void MapEndpoints(
         WebApplication app,
         AppOptions options,
@@ -317,7 +348,8 @@ public static class Program
         TaggerService tagger,
         RvcService rvc,
         OmniService omni,
-        VitsService vits)
+        VitsService vits,
+        SoVitsService sovits)
     {
         string webRoot = Path.Combine(app.Environment.ContentRootPath, "Web", "wwwroot");
         if (!Directory.Exists(webRoot))
@@ -1363,6 +1395,70 @@ public static class Program
                     UseShellExecute = true,
                 });
                 return Results.Json(new { ok = true, path = vits.OutDir }, JsonOptions);
+            }
+            catch (Exception ex) when (ex is IOException || ex is System.ComponentModel.Win32Exception)
+            {
+                return Results.Json(new { ok = false, error = ex.Message }, JsonOptions, statusCode: 500);
+            }
+        });
+
+        // 本地生成（GPT-SoVITS v5）——语音克隆合成：模型清单 / 加载 / 合成 / 产物
+        app.MapGet("/api/sovits", () => Results.Json(sovits.Snapshot(), JsonOptions));
+
+        app.MapGet("/api/sovits/live", () => Results.Json(new { engine = sovits.Engine, job = sovits.Job() }, JsonOptions));
+
+        app.MapPost("/api/sovits/config", (SoVitsConfig request) =>
+        {
+            if (request is null)
+            {
+                return Results.Json(new { ok = false, error = "参数不完整" }, JsonOptions, statusCode: 400);
+            }
+
+            SoVitsConfig saved = sovits.UpdateConfig(request);
+            return Results.Json(new { ok = true, config = saved }, JsonOptions);
+        });
+
+        app.MapPost("/api/sovits/load", async (SoVitsLoadRequest? request, CancellationToken ct) =>
+        {
+            (bool ok, string message) = await sovits
+                .LoadAsync(request?.Gpt ?? "", request?.Sovits ?? "", ct).ConfigureAwait(false);
+            return Results.Json(new { ok, message, engine = sovits.Engine }, JsonOptions);
+        });
+
+        app.MapPost("/api/sovits/tts", async (CancellationToken ct) =>
+        {
+            (bool ok, string message) = await sovits.TtsAsync(ct).ConfigureAwait(false);
+            return Results.Json(new { ok, message, job = sovits.Job(), engine = sovits.Engine }, JsonOptions);
+        });
+
+        app.MapPost("/api/sovits/stop", () =>
+        {
+            string message = sovits.Stop();
+            return Results.Json(new { ok = true, message, engine = sovits.Engine }, JsonOptions);
+        });
+
+        app.MapGet("/api/sovits/audio", (string? name) =>
+        {
+            string path = sovits.OutputPath(name ?? "");
+            if (path.Length == 0)
+            {
+                return Results.NotFound();
+            }
+
+            return Results.File(path, "audio/wav");
+        });
+
+        app.MapPost("/api/sovits/open-out", () =>
+        {
+            try
+            {
+                Directory.CreateDirectory(sovits.OutDir);
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = sovits.OutDir,
+                    UseShellExecute = true,
+                });
+                return Results.Json(new { ok = true, path = sovits.OutDir }, JsonOptions);
             }
             catch (Exception ex) when (ex is IOException || ex is System.ComponentModel.Win32Exception)
             {

@@ -1238,6 +1238,134 @@
           </div>
         </div>
 
+        <div id="genPanelSovits" style="display:none">
+          <div class="rh-block">
+            <h4>模型（GPT-SoVITS v5 · 权重住 ComfyUI 的 models\SoVITS）</h4>
+            <div class="moss-form">
+              <div class="moss-line">
+                <label>GPT 权重</label>
+                <select id="sovitsGpt" style="width:260px" title="GPT 权重（默认 s1v3.ckpt；其余来自 voices\GPT_weights）"></select>
+                <label>SoVITS 权重</label>
+                <select id="sovitsSovits" style="width:260px" title="SoVITS 权重（v5turbo 4 步 / v5dev 32 步；其余来自 voices\SoVITS_weights）"></select>
+                <button class="btn-mini" id="sovitsLoad">加载模型</button>
+                <span class="path" id="sovitsEngineLine">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="rh-block">
+            <h4>参考音频（零样本克隆的声源）</h4>
+            <div class="moss-form">
+              <div class="moss-line">
+                <input type="text" id="sovitsRefAudio" style="width:560px" placeholder="参考音频完整路径（wav / mp3 / flac，建议 5~10 秒）" title="参考音频路径">
+              </div>
+              <div class="moss-line">
+                <label>参考文本</label>
+                <input type="text" id="sovitsPromptText" style="width:420px" placeholder="参考音频里说了什么（可空）" title="prompt text">
+                <label>参考语言</label>
+                <select id="sovitsPromptLang" title="参考音频的语言">
+                  <option value="zh">zh 中文</option>
+                  <option value="en">en 英语</option>
+                  <option value="ja">ja 日语</option>
+                  <option value="ko">ko 韩语</option>
+                  <option value="yue">yue 粤语</option>
+                  <option value="auto">auto 自动</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="rh-block">
+            <h4>合成文本</h4>
+            <div class="moss-form">
+              <div class="moss-line">
+                <textarea id="sovitsText" rows="4" style="width:100%;box-sizing:border-box;font-family:inherit" title="要合成的文本"></textarea>
+              </div>
+              <div class="moss-line">
+                <label>文本语言</label>
+                <select id="sovitsTextLang">
+                  <option value="zh">zh 中文</option>
+                  <option value="en">en 英语</option>
+                  <option value="ja">ja 日语</option>
+                  <option value="ko">ko 韩语</option>
+                  <option value="yue">yue 粤语</option>
+                  <option value="auto">auto 自动</option>
+                </select>
+                <label>切分</label>
+                <select id="sovitsSplit" title="text_split_method（cut5 按标点切句，长文推荐）">
+                  <option value="cut5">cut5（按标点切句）</option>
+                  <option value="cut0">cut0（不切）</option>
+                  <option value="cut1">cut1</option>
+                  <option value="cut2">cut2</option>
+                  <option value="cut3">cut3</option>
+                  <option value="cut4">cut4</option>
+                </select>
+              </div>
+              <div class="moss-line">
+                <label>语速</label><input type="number" id="sovitsSpeed" step="0.05" min="0.5" max="2" style="width:70px">
+                <label>top_k</label><input type="number" id="sovitsTopK" step="1" min="1" max="100" style="width:70px">
+                <label>top_p</label><input type="number" id="sovitsTopP" step="0.05" min="0.05" max="1" style="width:70px">
+                <label>温度</label><input type="number" id="sovitsTemp" step="0.05" min="0.1" max="2" style="width:70px">
+                <label>重复惩罚</label><input type="number" id="sovitsRepPen" step="0.05" min="1" max="2" style="width:70px">
+                <label>种子</label><input type="number" id="sovitsSeed" step="1" style="width:90px">
+              </div>
+              <div class="moss-line">
+                <button class="btn-mini" id="sovitsSave">保存参数</button>
+                <button class="btn-primary" id="sovitsRun">开始合成</button>
+                <button class="btn-mini" id="sovitsStop" title="结束常驻引擎（显存还回去）">停止引擎</button>
+                <span class="path" id="sovitsJobLine">—</span>
+              </div>
+              <details class="moss-help">
+                <summary>参数说明（GPT-SoVITS v5 怎么用 / 每个参数管什么）</summary>
+                <div class="moss-help-body">
+                  <div class="moss-help-item"><b>这是在干什么</b>——把 GPT-SoVITS v5 的零样本语音克隆搬进面板：参考音频（5~10 秒）决定音色，文本决定说什么；模型住本机 ComfyUI 的 <code>models\SoVITS</code>，推理借 <code>python_embeded</code> 跑常驻 worker，不启 ComfyUI 服务、不开端口。</div>
+                  <div class="moss-help-item"><b>SoVITS 权重</b>——<code>v5turbo</code> 是 4 步快速档（默认）；<code>v5dev</code> 是 32 步 + cfg 1.3 高质量档。换成自己微调的权重时选 <code>voices\SoVITS_weights</code> 里的文件，GPT 权重同理。</div>
+                  <div class="moss-help-item"><b>参考音频</b>——决定克隆出来的音色与语气。要求：干净人声、5~10 秒、尽量和你要说的语言一致。参考文本（prompt text）写参考音频里说了什么，空着也能跑但效果会打折。</div>
+                  <div class="moss-help-item"><b>切分</b>——cut5 按标点切句，长文本推荐；cut0 不切（短句用）。</div>
+                  <div class="moss-help-item"><b>语速</b>——speed_factor，1 = 原速，大于 1 更快。</div>
+                  <div class="moss-help-item"><b>采样</b>——top_k / top_p / 温度 决定随机性：温度越高越有起伏也越容易飘；默认 1 / 1 / 15 即可。重复惩罚默认 1.35，复读时调高一点。</div>
+                  <div class="moss-help-item"><b>种子</b>——-1 随机；固定一个数可以复现同一条。</div>
+                  <div class="moss-help-item"><b>加载与停止</b>——首次加载权重需要几十秒（含 BERT/HuBERT 加载）；同一组权重后续合成直接复用。「停止引擎」会结束进程把显存还回去。</div>
+                  <div class="moss-help-item"><b>产物</b>——落 <code>out\sovits\sovits_&lt;时间戳&gt;_&lt;权重名&gt;.wav</code>，48 kHz。</div>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <div class="rh-block">
+            <h4>产物（out\sovits，点条目播放）</h4>
+            <div class="rh-list" id="sovitsOutputs"></div>
+            <audio id="sovitsPlayer" preload="none" style="display:none"></audio>
+          </div>
+
+          <div class="rh-block">
+            <h4>环境（逐条实测，缺什么红着说话）</h4>
+            <div class="rh-list" id="sovitsEnvList"></div>
+          </div>
+
+          <div class="rh-block">
+            <h4>路径（改完点保存；引擎会按新路径重载）</h4>
+            <div class="moss-form">
+              <div class="moss-line"><label>解释器</label><input type="text" id="sovitsPythonPath" style="width:520px" title="本机 ComfyUI 的 python_embeded\python.exe"></div>
+              <div class="moss-line"><label>worker 脚本</label><input type="text" id="sovitsScriptPath" style="width:520px" title="随包 runtime\sovits\sovits_worker.py"></div>
+              <div class="moss-line"><label>模型根目录</label><input type="text" id="sovitsModelsRoot" style="width:520px" title="ComfyUI 下的 models\SoVITS（pretrained + voices）"></div>
+              <div class="moss-line">
+                <label>推理设备</label>
+                <select id="sovitsDevice" title="auto 有卡就用卡；cpu 慢但能排查">
+                  <option value="auto">auto（有卡就用卡）</option>
+                  <option value="cuda">cuda（显卡）</option>
+                  <option value="cpu">cpu（慢，排查用）</option>
+                </select>
+                <button class="btn-mini" id="sovitsSavePaths">保存路径</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="moss-line">
+            <button class="btn-mini" id="sovitsOpenOut">打开产物目录（out\sovits）</button>
+          </div>
+        </div>
+
         <div id="genPanelOmni" style="display:none">
           <div class="sub-tabs">
             <button class="sub-tab on" data-omni-view="gen">参数与转写</button>
@@ -2694,6 +2822,7 @@
       { id: "rvc", name: "RVC 变声", note: "音色转换 · 本地离线" },
       { id: "omni", name: "Qwen3-Omni", note: "音频转写 · 本地离线" },
       { id: "vits", name: "MoeGoe（VITS）", note: "日语语音合成 / 换音色 · 346 角色" },
+      { id: "sovits", name: "GPT-SoVITS", note: "v5 语音克隆 · 零样本中文合成" },
     ];
     let genId = "moss";
 
@@ -2716,18 +2845,21 @@
       const rvcPanel = document.getElementById("genPanelRvc");
       const omniPanel = document.getElementById("genPanelOmni");
       const vitsPanel = document.getElementById("genPanelVits");
+      const sovitsPanel = document.getElementById("genPanelSovits");
       if (mossPanel) { mossPanel.style.display = id === "moss" ? "block" : "none"; }
       if (ttsPanel) { ttsPanel.style.display = id === "tts" ? "block" : "none"; }
       if (taggerPanel) { taggerPanel.style.display = id === "tagger" ? "block" : "none"; }
       if (rvcPanel) { rvcPanel.style.display = id === "rvc" ? "block" : "none"; }
       if (omniPanel) { omniPanel.style.display = id === "omni" ? "block" : "none"; }
       if (vitsPanel) { vitsPanel.style.display = id === "vits" ? "block" : "none"; }
+      if (sovitsPanel) { sovitsPanel.style.display = id === "sovits" ? "block" : "none"; }
       if (id === "tts") { loadTts(); startTtsPoller(); }
       if (id === "moss") { loadMoss(); startMossPoller(); }
       if (id === "tagger") { loadTagger(); startTaggerPoller(); }
       if (id === "rvc") { loadRvc(); startRvcPoller(); }
       if (id === "omni") { loadOmni(); startOmniPoller(); }
       if (id === "vits") { loadVits(); startVitsPoller(); }
+      if (id === "sovits") { loadSovits(); startSovitsPoller(); }
     }
 
     // 生成器内部的子签：参数与出图（主面）/ 环境与依赖（内核 / 插件 / 显卡 / 权重下载）
@@ -5438,6 +5570,210 @@
     for (const tab of document.querySelectorAll("#genPanelVits .sub-tab")) {
       tab.addEventListener("click", () => setVitsView(tab.dataset.vitsView));
     }
+
+    // ---- 本地生成（GPT-SoVITS v5）：模型清单 / 加载 / 参考音频 / 合成 ----
+
+    let sovitsData = null;
+    let sovitsTimer = null;
+
+    function sovitsCfg() {
+      const seedRaw = parseInt((document.getElementById("sovitsSeed") || {}).value || "-1", 10);
+      return {
+        pythonPath: "", scriptPath: "", modelsRoot: "", device: "",
+        gpt: (document.getElementById("sovitsGpt") || {}).value || "",
+        sovits: (document.getElementById("sovitsSovits") || {}).value || "",
+        text: (document.getElementById("sovitsText") || {}).value || "",
+        textLang: (document.getElementById("sovitsTextLang") || {}).value || "zh",
+        refAudioPath: (document.getElementById("sovitsRefAudio") || {}).value || "",
+        promptText: (document.getElementById("sovitsPromptText") || {}).value || "",
+        promptLang: (document.getElementById("sovitsPromptLang") || {}).value || "zh",
+        topK: parseInt((document.getElementById("sovitsTopK") || {}).value || "15", 10) || 15,
+        topP: parseFloat((document.getElementById("sovitsTopP") || {}).value || "1") || 1,
+        temperature: parseFloat((document.getElementById("sovitsTemp") || {}).value || "1") || 1,
+        speedFactor: parseFloat((document.getElementById("sovitsSpeed") || {}).value || "1") || 1,
+        repetitionPenalty: parseFloat((document.getElementById("sovitsRepPen") || {}).value || "1.35") || 1.35,
+        seed: isNaN(seedRaw) ? -1 : seedRaw,
+        textSplitMethod: (document.getElementById("sovitsSplit") || {}).value || "cut5",
+        useCudaGraph: true,
+        useFlashAttention: true,
+      };
+    }
+
+    function renderSovitsEngine(engine) {
+      const line = document.getElementById("sovitsEngineLine");
+      if (!line || !engine) { return; }
+      if (engine.state === "ready") {
+        line.textContent = "引擎就绪 · " + (engine.version || "") + " · " + (engine.device || "")
+          + (engine.gpt ? (" · " + engine.gpt + " / " + engine.sovits) : "");
+      } else if (engine.state === "busy") {
+        line.textContent = "跑着呢 · " + (engine.message || "");
+      } else {
+        line.textContent = (engine.state || "stopped") + (engine.message ? (" · " + engine.message) : "");
+      }
+    }
+
+    function renderSovitsEnv() {
+      const box = document.getElementById("sovitsEnvList");
+      if (!box || !sovitsData) { return; }
+      const checks = sovitsData.checks || [];
+      box.innerHTML = checks.map(c =>
+        '<div class="rh-item"><span>' + (c.ok ? "✅ " : "❌ ") + rhText(c.name) + '</span><span class="rh-dim">' + rhText(c.note || "") + '</span></div>'
+      ).join("") || '<div class="rh-item rh-dim">（无检查项）</div>';
+    }
+
+    function renderSovitsOutputs() {
+      const box = document.getElementById("sovitsOutputs");
+      if (!box || !sovitsData) { return; }
+      const outs = sovitsData.outputs || [];
+      box.innerHTML = outs.map(n =>
+        '<div class="rh-item"><button class="btn-mini" data-sovits-file="' + rhText(n) + '">▶ ' + rhText(n) + '</button></div>'
+      ).join("") || '<div class="rh-item rh-dim">还没有产物。</div>';
+    }
+
+    function sovitsShowJob(job) {
+      const line = document.getElementById("sovitsJobLine");
+      if (!line || !job) { return; }
+      if (job.status === "running") { line.textContent = job.message || "合成中…"; return; }
+      if (job.status === "done") {
+        line.textContent = "✅ " + (job.message || "完成") + (job.file ? (" · " + job.file) : "") + (job.at ? (" · " + job.at) : "");
+        return;
+      }
+      if (job.status === "error") { line.textContent = "❌ " + (job.message || "失败"); return; }
+      line.textContent = "—";
+    }
+
+    function renderSovitsAll() {
+      if (!sovitsData) { return; }
+      const cfg = sovitsData.config || {};
+      const gptSel = document.getElementById("sovitsGpt");
+      const sovSel = document.getElementById("sovitsSovits");
+      if (gptSel) {
+        gptSel.innerHTML = (sovitsData.gpt || []).map(x =>
+          '<option value="' + rhText(x.id) + '">' + rhText(x.name) + (x.exists ? "" : "（缺）") + "</option>").join("");
+        if (cfg.gpt) { gptSel.value = cfg.gpt; }
+      }
+      if (sovSel) {
+        sovSel.innerHTML = (sovitsData.sovits || []).map(x =>
+          '<option value="' + rhText(x.id) + '">' + rhText(x.name) + (x.exists ? "" : "（缺）") + "</option>").join("");
+        if (cfg.sovits) { sovSel.value = cfg.sovits; }
+      }
+      const set = (id, v) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) { el.value = v; }
+      };
+      set("sovitsText", cfg.text || "");
+      set("sovitsTextLang", cfg.textLang || "zh");
+      set("sovitsRefAudio", cfg.refAudioPath || "");
+      set("sovitsPromptText", cfg.promptText || "");
+      set("sovitsPromptLang", cfg.promptLang || "zh");
+      set("sovitsTopK", cfg.topK || 15);
+      set("sovitsTopP", cfg.topP || 1);
+      set("sovitsTemp", cfg.temperature || 1);
+      set("sovitsSpeed", cfg.speedFactor || 1);
+      set("sovitsRepPen", cfg.repetitionPenalty || 1.35);
+      set("sovitsSeed", (cfg.seed === undefined || cfg.seed === null) ? -1 : cfg.seed);
+      set("sovitsSplit", cfg.textSplitMethod || "cut5");
+      set("sovitsPythonPath", cfg.pythonPath || "");
+      set("sovitsScriptPath", cfg.scriptPath || "");
+      set("sovitsModelsRoot", cfg.modelsRoot || "");
+      set("sovitsDevice", cfg.device || "auto");
+      renderSovitsEngine(sovitsData.engine);
+      renderSovitsEnv();
+      renderSovitsOutputs();
+      sovitsShowJob(sovitsData.job);
+    }
+
+    async function loadSovits() {
+      try {
+        sovitsData = await fetch("/api/sovits", { cache: "no-store" }).then(r => r.json());
+      } catch (e) {
+        document.getElementById("sovitsJobLine").textContent = "读取失败：" + e.message;
+        return;
+      }
+      renderSovitsAll();
+    }
+
+    function sovitsBody(extra) {
+      const body = sovitsCfg();
+      for (const k in (extra || {})) { body[k] = extra[k]; }
+      return body;
+    }
+
+    async function sovitsSave(extra) {
+      const data = await rhPost("/api/sovits/config", sovitsBody(extra));
+      if (data && data.ok) {
+        sovitsData = sovitsData || {};
+        sovitsData.config = data.config;
+        return true;
+      }
+      toast("❌ " + ((data && (data.error || data.message)) || "保存失败"));
+      return false;
+    }
+
+    async function sovitsLoadModel() {
+      if (!(await sovitsSave())) { return; }
+      const gpt = (document.getElementById("sovitsGpt") || {}).value || "";
+      const sov = (document.getElementById("sovitsSovits") || {}).value || "";
+      const data = await rhPost("/api/sovits/load", { gpt: gpt, sovits: sov });
+      if (data && data.ok) { toast("✅ " + (data.message || "权重已加载")); }
+      else if (data) { toast("❌ " + (data.message || "加载失败")); }
+      await loadSovits();
+    }
+
+    async function sovitsRun() {
+      if (!(await sovitsSave())) { return; }
+      const line = document.getElementById("sovitsJobLine");
+      line.textContent = "合成中…（首次加载权重需要几十秒）";
+      const data = await rhPost("/api/sovits/tts", {});
+      if (!data) { line.textContent = "请求失败"; return; }
+      sovitsShowJob(data.job);
+      if (data.ok) { toast("✅ " + (data.message || "合成完成")); await loadSovits(); }
+      else { toast("❌ " + (data.message || "合成失败")); }
+    }
+
+    async function sovitsStop() {
+      const data = await rhPost("/api/sovits/stop", {});
+      if (data && data.ok) { toast("✅ " + (data.message || "引擎已停止")); await loadSovits(); }
+    }
+
+    function startSovitsPoller() {
+      if (sovitsTimer) { return; }
+      sovitsTimer = setInterval(async () => {
+        if (genId !== "sovits") { return; }
+        try {
+          const data = await fetch("/api/sovits/live", { cache: "no-store" }).then(r => r.json());
+          renderSovitsEngine(data.engine || {});
+          sovitsShowJob(data.job);
+        } catch (e) { /* 轮询失败不打扰 */ }
+      }, 800);
+    }
+
+    document.getElementById("sovitsLoad").addEventListener("click", sovitsLoadModel);
+    document.getElementById("sovitsSave").addEventListener("click", async () => {
+      if (await sovitsSave()) { toast("✅ 参数已保存"); }
+    });
+    document.getElementById("sovitsRun").addEventListener("click", sovitsRun);
+    document.getElementById("sovitsStop").addEventListener("click", sovitsStop);
+    document.getElementById("sovitsSavePaths").addEventListener("click", async () => {
+      if (await sovitsSave({
+        pythonPath: (document.getElementById("sovitsPythonPath") || {}).value || "",
+        scriptPath: (document.getElementById("sovitsScriptPath") || {}).value || "",
+        modelsRoot: (document.getElementById("sovitsModelsRoot") || {}).value || "",
+        device: (document.getElementById("sovitsDevice") || {}).value || "",
+      })) {
+        toast("✅ 路径已保存");
+        await loadSovits();
+      }
+    });
+    document.getElementById("sovitsOpenOut").addEventListener("click", () => rhPost("/api/sovits/open-out", {}));
+    document.getElementById("sovitsOutputs").addEventListener("click", (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("[data-sovits-file]") : null;
+      if (!btn) { return; }
+      const player = document.getElementById("sovitsPlayer");
+      if (!player) { return; }
+      player.src = "/api/sovits/audio?name=" + encodeURIComponent(btn.dataset.sovitsFile);
+      player.play();
+    });
 
     // Qwen3-Omni 转写——输入 / 提示词 / 参数 / 产物
     for (const tab of document.querySelectorAll("#genPanelOmni .sub-tab")) {

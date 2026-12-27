@@ -39,3 +39,7 @@ __pycache__/
 /ComfyDock.dll
 /ComfyDock.deps.json
 /ComfyDock.runtimeconfig.json
+
+# ── 项目自持的上游原件与资产（2026-11-16 起：不入库）──
+/raw/
+/assets/

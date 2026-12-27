@@ -111,6 +111,42 @@ public sealed class AppOptions
     /// <summary>VITS 自检 CLI——合成的文本（空 = 默认一句日语）。</summary>
     public string VitsText { get; set; } = "";
 
+    /// <summary>本地生成（GPT-SoVITS v5）——解释器：同样直接用本机 ComfyUI 的 python_embeded。</summary>
+    public string SovitsPython { get; set; } = @"D:\done\ComfyUI_Wan22_Ultra_GGUFv2.33\python_embeded\python.exe";
+
+    /// <summary>本地生成（GPT-SoVITS v5）——worker 脚本（随包 runtime\sovits\sovits_worker.py）。</summary>
+    public string SovitsScript { get; set; } = @"D:\Mau\WorkSpace\ComfyDock\runtime\sovits\sovits_worker.py";
+
+    /// <summary>本地生成（GPT-SoVITS v5）——模型根目录（ComfyUI\models\SoVITS：pretrained + voices）。</summary>
+    public string SovitsModels { get; set; } = @"D:\done\ComfyUI_Wan22_Ultra_GGUFv2.33\ComfyUI\models\SoVITS";
+
+    /// <summary>本地生成（GPT-SoVITS v5）产物落点目录（默认 exe 同级 out\sovits）。</summary>
+    public string SovitsOutDir { get; set; } = "";
+
+    /// <summary>SoVITS 自检 CLI——给一段参考音频，跑一遍合成后打印结果并退出；空 = 不起该分支。</summary>
+    public string SovitsSelfTest { get; set; } = "";
+
+    /// <summary>SoVITS 自检 CLI——合成的文本（空 = 默认一句中文）。</summary>
+    public string SovitsText { get; set; } = "";
+
+    /// <summary>SoVITS 自检 CLI——GPT 权重 id（空 = default）。</summary>
+    public string SovitsGpt { get; set; } = "";
+
+    /// <summary>SoVITS 自检 CLI——SoVITS 权重 id（空 = v5turbo）。</summary>
+    public string SovitsSovits { get; set; } = "";
+
+    /// <summary>SoVITS 自检 CLI——参考音频路径（必填）。</summary>
+    public string SovitsRefAudio { get; set; } = "";
+
+    /// <summary>SoVITS 自检 CLI——参考音频对应的文字。</summary>
+    public string SovitsPromptText { get; set; } = "";
+
+    /// <summary>SoVITS 自检 CLI——参考音频的语言（默认 zh）。</summary>
+    public string SovitsPromptLang { get; set; } = "zh";
+
+    /// <summary>SoVITS 自检 CLI——目标文本语言（默认 zh）。</summary>
+    public string SovitsTextLang { get; set; } = "zh";
+
     /// <summary>本地生成（Qwen3-Omni 转写）——引擎：llama.cpp 的 llama-mtmd-cli（自持，随 ComfyUI 一起放）。</summary>
     public string OmniCli { get; set; } = @"D:\done\ComfyUI_Wan22_Ultra_GGUFv2.33\ComfyUI\tools\llama-omni\bin\llama-mtmd-cli.exe";
 
@@ -285,6 +321,42 @@ public sealed class AppOptions
                     break;
                 case "--vits-vc-audio":
                     options.VitsVcAudio = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-python":
+                    options.SovitsPython = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-script":
+                    options.SovitsScript = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-models":
+                    options.SovitsModels = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-out":
+                    options.SovitsOutDir = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-selftest":
+                    options.SovitsSelfTest = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-text":
+                    options.SovitsText = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-gpt":
+                    options.SovitsGpt = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-sovits":
+                    options.SovitsSovits = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-ref-audio":
+                    options.SovitsRefAudio = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-prompt-text":
+                    options.SovitsPromptText = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-prompt-lang":
+                    options.SovitsPromptLang = RequireValue(args, ref i, key);
+                    break;
+                case "--sovits-text-lang":
+                    options.SovitsTextLang = RequireValue(args, ref i, key);
                     break;
                 case "--omni-cli":
                     options.OmniCli = RequireValue(args, ref i, key);
