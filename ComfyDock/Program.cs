@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -1407,14 +1408,31 @@ public static class Program
 
         app.MapGet("/api/sovits/live", () => Results.Json(new { engine = sovits.Engine, job = sovits.Job() }, JsonOptions));
 
-        app.MapPost("/api/sovits/config", (SoVitsConfig request) =>
+        app.MapPost("/api/sovits/config", async (HttpContext ctx) =>
         {
-            if (request is null)
+            // 只认正文里出现的字段（缺省字段保持原值）——部分提交不会把别的字段打回默认
+            string body;
+            using (var reader = new StreamReader(ctx.Request.Body, System.Text.Encoding.UTF8))
             {
-                return Results.Json(new { ok = false, error = "参数不完整" }, JsonOptions, statusCode: 400);
+                body = await reader.ReadToEndAsync().ConfigureAwait(false);
             }
 
-            SoVitsConfig saved = sovits.UpdateConfig(request);
+            JsonObject? obj;
+            try
+            {
+                obj = JsonNode.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body) as JsonObject;
+            }
+            catch (JsonException ex)
+            {
+                return Results.Json(new { ok = false, error = "请求正文不是合法 JSON：" + ex.Message }, JsonOptions, statusCode: 400);
+            }
+
+            if (obj is null)
+            {
+                return Results.Json(new { ok = false, error = "请求正文必须是 JSON 对象" }, JsonOptions, statusCode: 400);
+            }
+
+            SoVitsConfig saved = sovits.UpdateConfig(obj);
             return Results.Json(new { ok = true, config = saved }, JsonOptions);
         });
 
@@ -1425,10 +1443,46 @@ public static class Program
             return Results.Json(new { ok, message, engine = sovits.Engine }, JsonOptions);
         });
 
-        app.MapPost("/api/sovits/tts", async (CancellationToken ct) =>
+        app.MapPost("/api/sovits/tts", async (HttpContext ctx, CancellationToken ct) =>
         {
-            (bool ok, string message) = await sovits.TtsAsync(ct).ConfigureAwait(false);
-            return Results.Json(new { ok, message, job = sovits.Job(), engine = sovits.Engine }, JsonOptions);
+            // 正文可空（面板发 {}）：空 / {} = 全用当前配置；带字段 = 只覆盖本次（不落盘、不改面板配置）
+            string body;
+            using (var reader = new StreamReader(ctx.Request.Body, System.Text.Encoding.UTF8))
+            {
+                body = await reader.ReadToEndAsync().ConfigureAwait(false);
+            }
+
+            SoVitsTtsRequest? request;
+            try
+            {
+                request = SoVitsTtsRequest.FromJson(body);
+            }
+            catch (JsonException ex)
+            {
+                return Results.Json(new
+                {
+                    ok = false,
+                    message = "请求正文不是合法 JSON：" + ex.Message,
+                }, JsonOptions, statusCode: 400);
+            }
+
+            (bool ok, string message) = await sovits.TtsAsync(request, ct).ConfigureAwait(false);
+            SoVitsJobItem job = sovits.Job();
+            string url = ok && job.File.Length > 0
+                ? "/api/sovits/audio?name=" + Uri.EscapeDataString(job.File)
+                : "";
+            return Results.Json(new
+            {
+                ok,
+                message,
+                file = job.File,
+                url,
+                audioSeconds = job.AudioSeconds,
+                sampleRate = job.SampleRate,
+                ms = job.Ms,
+                job,
+                engine = sovits.Engine,
+            }, JsonOptions);
         });
 
         app.MapPost("/api/sovits/stop", () =>

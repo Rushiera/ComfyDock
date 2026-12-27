@@ -106,6 +106,186 @@ public sealed class SoVitsLoadRequest
     public string Sovits { get; set; } = "";
 }
 
+/// <summary>
+/// 一次合成的覆盖请求（<c>POST /api/sovits/tts</c> 的正文；可空 = 全用当前配置）。
+/// 带字段只覆盖本次调用——不落盘、不改面板配置；字段名兼容 camelCase 与 snake_case。
+/// </summary>
+public sealed class SoVitsTtsRequest
+{
+    /// <summary>要合成的文本。</summary>
+    public string? Text { get; set; }
+
+    /// <summary>目标文本语言（zh / en / ja / ko / yue / auto …）。</summary>
+    public string? TextLang { get; set; }
+
+    /// <summary>参考音频完整路径（可带引号——解析后统一规范化）。</summary>
+    public string? RefAudioPath { get; set; }
+
+    /// <summary>参考音频对应的文字（v3+ 必填）。</summary>
+    public string? PromptText { get; set; }
+
+    /// <summary>参考音频语言。</summary>
+    public string? PromptLang { get; set; }
+
+    /// <summary>GPT 权重 id（default = s1v3.ckpt）。</summary>
+    public string? Gpt { get; set; }
+
+    /// <summary>SoVITS 权重 id（v5turbo / v5dev / voices 下的文件名）。</summary>
+    public string? Sovits { get; set; }
+
+    /// <summary>top_k 采样。</summary>
+    public int? TopK { get; set; }
+
+    /// <summary>top_p 采样。</summary>
+    public double? TopP { get; set; }
+
+    /// <summary>温度。</summary>
+    public double? Temperature { get; set; }
+
+    /// <summary>语速倍率。</summary>
+    public double? SpeedFactor { get; set; }
+
+    /// <summary>重复惩罚。</summary>
+    public double? RepetitionPenalty { get; set; }
+
+    /// <summary>随机种子（-1 = 随机）。</summary>
+    public int? Seed { get; set; }
+
+    /// <summary>文本切分方式（cut0 … cut5）。</summary>
+    public string? TextSplitMethod { get; set; }
+
+    /// <summary>是否用 cuda graph 加速。</summary>
+    public bool? UseCudaGraph { get; set; }
+
+    /// <summary>是否用 FlashAttention。</summary>
+    public bool? UseFlashAttention { get; set; }
+
+    /// <summary>从 JSON 正文解析（字段名兼容 camelCase 与 snake_case；空正文返回 null）。</summary>
+    /// <param name="body">JSON 正文。</param>
+    /// <returns>请求；正文为空时返回 null。</returns>
+    public static SoVitsTtsRequest? FromJson(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        JsonNode? node = JsonNode.Parse(body);
+        if (node is not JsonObject obj)
+        {
+            return null;
+        }
+
+        return new SoVitsTtsRequest
+        {
+            Text = Str(obj, "text"),
+            TextLang = Str(obj, "textLang", "text_lang"),
+            RefAudioPath = Str(obj, "refAudioPath", "ref_audio_path"),
+            PromptText = Str(obj, "promptText", "prompt_text"),
+            PromptLang = Str(obj, "promptLang", "prompt_lang"),
+            Gpt = Str(obj, "gpt"),
+            Sovits = Str(obj, "sovits"),
+            TopK = Int(obj, "topK", "top_k"),
+            TopP = Dbl(obj, "topP", "top_p"),
+            Temperature = Dbl(obj, "temperature"),
+            SpeedFactor = Dbl(obj, "speedFactor", "speed_factor"),
+            RepetitionPenalty = Dbl(obj, "repetitionPenalty", "repetition_penalty"),
+            Seed = Int(obj, "seed"),
+            TextSplitMethod = Str(obj, "textSplitMethod", "text_split_method"),
+            UseCudaGraph = Bool(obj, "useCudaGraph", "use_cuda_graph"),
+            UseFlashAttention = Bool(obj, "useFlashAttention", "use_flash_attention"),
+        };
+    }
+
+    /// <summary>取字符串字段（按别名顺序命中即回）。</summary>
+    /// <param name="obj">对象。</param>
+    /// <param name="names">字段名别名。</param>
+    /// <returns>值；缺失或类型不符给 null。</returns>
+    internal static string? Str(JsonObject obj, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            if (!obj.TryGetPropertyValue(name, out JsonNode? value) || value is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                return value.GetValue<string>();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is FormatException)
+            {
+                continue;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>取整数字段。</summary>
+    /// <param name="obj">对象。</param>
+    /// <param name="names">字段名别名。</param>
+    /// <returns>值；缺失或类型不符给 null。</returns>
+    internal static int? Int(JsonObject obj, params string[] names)
+    {
+        double? value = Dbl(obj, names);
+        return value.HasValue ? (int?)Math.Round(value.Value) : null;
+    }
+
+    /// <summary>取浮点字段。</summary>
+    /// <param name="obj">对象。</param>
+    /// <param name="names">字段名别名。</param>
+    /// <returns>值；缺失或类型不符给 null。</returns>
+    internal static double? Dbl(JsonObject obj, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            if (!obj.TryGetPropertyValue(name, out JsonNode? value) || value is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                return value.GetValue<double>();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is FormatException)
+            {
+                continue;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>取布尔字段。</summary>
+    /// <param name="obj">对象。</param>
+    /// <param name="names">字段名别名。</param>
+    /// <returns>值；缺失或类型不符给 null。</returns>
+    internal static bool? Bool(JsonObject obj, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            if (!obj.TryGetPropertyValue(name, out JsonNode? value) || value is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                return value.GetValue<bool>();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is FormatException)
+            {
+                continue;
+            }
+        }
+
+        return null;
+    }
+}
+
 /// <summary>一次合成任务的状态（面板轮询它）。</summary>
 public sealed class SoVitsJobItem
 {
@@ -167,6 +347,9 @@ public sealed class SoVitsService
 
     /// <summary>常驻引擎。</summary>
     private readonly SoVitsEngine _engine = new SoVitsEngine();
+
+    /// <summary>合成串行闸——同一时刻只跑一条合成（外部 API 并发调用排队）。</summary>
+    private readonly SemaphoreSlim _runGate = new SemaphoreSlim(1, 1);
 
     /// <summary>当前配置。</summary>
     private SoVitsConfig _config;
@@ -237,105 +420,165 @@ public sealed class SoVitsService
         };
     }
 
-    /// <summary>改配置（非空字符串 / 非零数值覆盖，其余不动）；改完落盘并推给引擎。</summary>
-    /// <param name="next">新配置。</param>
+    /// <summary>
+    /// 规范化路径输入——去掉首尾空白，并剥掉 Windows「复制为路径」带上的包夹引号
+    /// （<c>"D:\x\a.mp3"</c> → <c>D:\x\a.mp3</c>）。
+    /// </summary>
+    /// <param name="raw">原始输入。</param>
+    /// <returns>规范化后的路径（空输入给空串）。</returns>
+    public static string NormalizePath(string? raw)
+    {
+        string s = (raw ?? "").Trim();
+        s = s.Trim('"', '“', '”').Trim();
+        while (s.Length >= 2 && s[0] == '\'' && s[s.Length - 1] == '\'')
+        {
+            s = s.Substring(1, s.Length - 2).Trim();
+        }
+
+        return s;
+    }
+
+    /// <summary>
+    /// 按 JSON 正文改配置——只认正文里出现的字段（缺省字段保持原值，部分提交不会把别的字段打回默认）；
+    /// 路径字段去首尾空白与包夹引号；字符串 / 数值字段空值或非正值不覆盖（<c>text</c> / <c>refAudioPath</c> / <c>promptText</c> 出现即覆盖，允许清空）。
+    /// </summary>
+    /// <param name="next">请求正文（JSON 对象）。</param>
     /// <returns>保存后的配置副本。</returns>
-    public SoVitsConfig UpdateConfig(SoVitsConfig next)
+    public SoVitsConfig UpdateConfig(JsonObject next)
     {
         lock (_gate)
         {
-            if (!string.IsNullOrWhiteSpace(next.PythonPath))
+            string? pythonPath = SoVitsTtsRequest.Str(next, "pythonPath", "python_path");
+            if (pythonPath != null)
             {
-                _config.PythonPath = next.PythonPath;
+                string p = NormalizePath(pythonPath);
+                if (p.Length > 0)
+                {
+                    _config.PythonPath = p;
+                }
             }
 
-            if (!string.IsNullOrWhiteSpace(next.ScriptPath))
+            string? scriptPath = SoVitsTtsRequest.Str(next, "scriptPath", "script_path");
+            if (scriptPath != null)
             {
-                _config.ScriptPath = next.ScriptPath;
+                string p = NormalizePath(scriptPath);
+                if (p.Length > 0)
+                {
+                    _config.ScriptPath = p;
+                }
             }
 
-            if (!string.IsNullOrWhiteSpace(next.ModelsRoot))
+            string? modelsRoot = SoVitsTtsRequest.Str(next, "modelsRoot", "models_root");
+            if (modelsRoot != null)
             {
-                _config.ModelsRoot = next.ModelsRoot;
+                string p = NormalizePath(modelsRoot);
+                if (p.Length > 0)
+                {
+                    _config.ModelsRoot = p;
+                }
             }
 
-            if (!string.IsNullOrWhiteSpace(next.Device))
+            string? device = SoVitsTtsRequest.Str(next, "device");
+            if (!string.IsNullOrWhiteSpace(device))
             {
-                _config.Device = next.Device;
+                _config.Device = device;
             }
 
-            if (!string.IsNullOrWhiteSpace(next.Gpt))
+            string? gpt = SoVitsTtsRequest.Str(next, "gpt");
+            if (!string.IsNullOrWhiteSpace(gpt))
             {
-                _config.Gpt = next.Gpt;
+                _config.Gpt = gpt;
             }
 
-            if (!string.IsNullOrWhiteSpace(next.Sovits))
+            string? sovits = SoVitsTtsRequest.Str(next, "sovits");
+            if (!string.IsNullOrWhiteSpace(sovits))
             {
-                _config.Sovits = next.Sovits;
+                _config.Sovits = sovits;
             }
 
-            if (next.Text != null)
+            string? text = SoVitsTtsRequest.Str(next, "text");
+            if (text != null)
             {
-                _config.Text = next.Text;
+                _config.Text = text;
             }
 
-            if (!string.IsNullOrWhiteSpace(next.TextLang))
+            string? textLang = SoVitsTtsRequest.Str(next, "textLang", "text_lang");
+            if (!string.IsNullOrWhiteSpace(textLang))
             {
-                _config.TextLang = next.TextLang;
+                _config.TextLang = textLang;
             }
 
-            if (next.RefAudioPath != null)
+            string? refAudioPath = SoVitsTtsRequest.Str(next, "refAudioPath", "ref_audio_path");
+            if (refAudioPath != null)
             {
-                _config.RefAudioPath = next.RefAudioPath;
+                _config.RefAudioPath = NormalizePath(refAudioPath);
             }
 
-            if (next.PromptText != null)
+            string? promptText = SoVitsTtsRequest.Str(next, "promptText", "prompt_text");
+            if (promptText != null)
             {
-                _config.PromptText = next.PromptText;
+                _config.PromptText = promptText;
             }
 
-            if (!string.IsNullOrWhiteSpace(next.PromptLang))
+            string? promptLang = SoVitsTtsRequest.Str(next, "promptLang", "prompt_lang");
+            if (!string.IsNullOrWhiteSpace(promptLang))
             {
-                _config.PromptLang = next.PromptLang;
+                _config.PromptLang = promptLang;
             }
 
-            if (next.TopK > 0)
+            double? topK = SoVitsTtsRequest.Dbl(next, "topK", "top_k");
+            if (topK is double topKValue && topKValue > 0)
             {
-                _config.TopK = next.TopK;
+                _config.TopK = (int)Math.Round(topKValue);
             }
 
-            if (next.TopP > 0)
+            double? topP = SoVitsTtsRequest.Dbl(next, "topP", "top_p");
+            if (topP is double topPValue && topPValue > 0)
             {
-                _config.TopP = next.TopP;
+                _config.TopP = topPValue;
             }
 
-            if (next.Temperature > 0)
+            double? temperature = SoVitsTtsRequest.Dbl(next, "temperature");
+            if (temperature is double temperatureValue && temperatureValue > 0)
             {
-                _config.Temperature = next.Temperature;
+                _config.Temperature = temperatureValue;
             }
 
-            if (next.SpeedFactor > 0)
+            double? speedFactor = SoVitsTtsRequest.Dbl(next, "speedFactor", "speed_factor");
+            if (speedFactor is double speedValue && speedValue > 0)
             {
-                _config.SpeedFactor = next.SpeedFactor;
+                _config.SpeedFactor = speedValue;
             }
 
-            if (next.RepetitionPenalty > 0)
+            double? repetitionPenalty = SoVitsTtsRequest.Dbl(next, "repetitionPenalty", "repetition_penalty");
+            if (repetitionPenalty is double penaltyValue && penaltyValue > 0)
             {
-                _config.RepetitionPenalty = next.RepetitionPenalty;
+                _config.RepetitionPenalty = penaltyValue;
             }
 
-            if (next.Seed != 0)
+            double? seed = SoVitsTtsRequest.Dbl(next, "seed");
+            if (seed is double seedValue)
             {
-                _config.Seed = next.Seed;
+                _config.Seed = (int)Math.Round(seedValue);
             }
 
-            if (!string.IsNullOrWhiteSpace(next.TextSplitMethod))
+            string? textSplitMethod = SoVitsTtsRequest.Str(next, "textSplitMethod", "text_split_method");
+            if (!string.IsNullOrWhiteSpace(textSplitMethod))
             {
-                _config.TextSplitMethod = next.TextSplitMethod;
+                _config.TextSplitMethod = textSplitMethod;
             }
 
-            _config.UseCudaGraph = next.UseCudaGraph;
-            _config.UseFlashAttention = next.UseFlashAttention;
+            bool? useCudaGraph = SoVitsTtsRequest.Bool(next, "useCudaGraph", "use_cuda_graph");
+            if (useCudaGraph is bool cudaGraphValue)
+            {
+                _config.UseCudaGraph = cudaGraphValue;
+            }
+
+            bool? useFlashAttention = SoVitsTtsRequest.Bool(next, "useFlashAttention", "use_flash_attention");
+            if (useFlashAttention is bool flashAttentionValue)
+            {
+                _config.UseFlashAttention = flashAttentionValue;
+            }
         }
 
         SaveConfig();
@@ -380,12 +623,116 @@ public sealed class SoVitsService
     /// <summary>按当前配置跑一次合成（产出 <c>out\sovits\sovits_&lt;时间戳&gt;_&lt;sovits&gt;.wav</c>）。</summary>
     /// <param name="ct">取消令牌。</param>
     /// <returns>(是否成功, 说明)。</returns>
-    public async Task<(bool Ok, string Message)> TtsAsync(CancellationToken ct)
+    public Task<(bool Ok, string Message)> TtsAsync(CancellationToken ct)
+    {
+        return TtsAsync(null, ct);
+    }
+
+    /// <summary>
+    /// 跑一次合成——请求里带字段则只覆盖本次（不落盘、不改面板配置）；权重没加载或不是目标权重时先自动加载；
+    /// 同一时刻只跑一条合成（外部 API 并发调用排队）。
+    /// </summary>
+    /// <param name="request">本次覆盖请求（null = 全用当前配置）。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>(是否成功, 说明)。</returns>
+    public async Task<(bool Ok, string Message)> TtsAsync(SoVitsTtsRequest? request, CancellationToken ct)
     {
         SoVitsConfig cfg;
         lock (_gate)
         {
             cfg = CloneConfig(_config);
+        }
+
+        if (request is not null)
+        {
+            if (request.Text != null)
+            {
+                cfg.Text = request.Text;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.TextLang))
+            {
+                cfg.TextLang = request.TextLang;
+            }
+
+            if (request.RefAudioPath != null)
+            {
+                cfg.RefAudioPath = request.RefAudioPath;
+            }
+
+            if (request.PromptText != null)
+            {
+                cfg.PromptText = request.PromptText;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.PromptLang))
+            {
+                cfg.PromptLang = request.PromptLang;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Gpt))
+            {
+                cfg.Gpt = request.Gpt;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Sovits))
+            {
+                cfg.Sovits = request.Sovits;
+            }
+
+            if (request.TopK is int topK && topK > 0)
+            {
+                cfg.TopK = topK;
+            }
+
+            if (request.TopP is double topP && topP > 0)
+            {
+                cfg.TopP = topP;
+            }
+
+            if (request.Temperature is double temperature && temperature > 0)
+            {
+                cfg.Temperature = temperature;
+            }
+
+            if (request.SpeedFactor is double speedFactor && speedFactor > 0)
+            {
+                cfg.SpeedFactor = speedFactor;
+            }
+
+            if (request.RepetitionPenalty is double penalty && penalty > 0)
+            {
+                cfg.RepetitionPenalty = penalty;
+            }
+
+            if (request.Seed is int seed)
+            {
+                cfg.Seed = seed;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.TextSplitMethod))
+            {
+                cfg.TextSplitMethod = request.TextSplitMethod;
+            }
+
+            if (request.UseCudaGraph is bool useCudaGraph)
+            {
+                cfg.UseCudaGraph = useCudaGraph;
+            }
+
+            if (request.UseFlashAttention is bool useFlashAttention)
+            {
+                cfg.UseFlashAttention = useFlashAttention;
+            }
+        }
+
+        cfg.RefAudioPath = NormalizePath(cfg.RefAudioPath);
+
+        if (string.IsNullOrWhiteSpace(cfg.Text))
+        {
+            const string err = "合成文本为空";
+            SetJob("tts", "error", "", err, 0, 0, 0);
+            return (false, err);
         }
 
         if (string.IsNullOrWhiteSpace(cfg.RefAudioPath))
@@ -402,53 +749,92 @@ public sealed class SoVitsService
             return (false, err);
         }
 
-        string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-        string file = "sovits_" + stamp + "_" + Sanitize(cfg.Sovits) + ".wav";
-        string outPath = Path.Combine(_outDir, file);
+        if (string.IsNullOrWhiteSpace(cfg.PromptText))
+        {
+            const string err = "参考文本不能为空（v3+ 必填，且要与参考音频内容一致）";
+            SetJob("tts", "error", "", err, 0, 0, 0);
+            return (false, err);
+        }
+
+        await _runGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            Directory.CreateDirectory(_outDir);
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-        {
-            SetJob("tts", "error", "", "建产物目录失败：" + ex.Message, 0, 0, 0);
-            return (false, "建产物目录失败：" + ex.Message);
-        }
+            // 权重没加载（或不是目标权重）→ 先加载（首次约十几到二十秒）
+            SoVitsEngineState engineState = _engine.State;
+            if (!engineState.Alive || engineState.Version.Length == 0
+                || engineState.Gpt != cfg.Gpt || engineState.Sovits != cfg.Sovits)
+            {
+                SetJob("load", "running", "", "加载权重 " + cfg.Gpt + " / " + cfg.Sovits + " …", 0, 0, 0);
+                (bool loaded, string loadMessage, string _) = await _engine
+                    .LoadAsync(cfg.Gpt, cfg.Sovits, ct).ConfigureAwait(false);
+                if (!loaded)
+                {
+                    SetJob("tts", "error", "", "加载权重失败：" + loadMessage, 0, 0, 0);
+                    return (false, "加载权重失败：" + loadMessage);
+                }
+            }
 
-        SetJob("tts", "running", file, "合成中…", 0, 0, 0);
-        var req = new JsonObject
-        {
-            ["op"] = "tts",
-            ["text"] = cfg.Text,
-            ["text_lang"] = cfg.TextLang,
-            ["ref_audio_path"] = cfg.RefAudioPath,
-            ["prompt_text"] = cfg.PromptText,
-            ["prompt_lang"] = cfg.PromptLang,
-            ["top_k"] = cfg.TopK,
-            ["top_p"] = cfg.TopP,
-            ["temperature"] = cfg.Temperature,
-            ["text_split_method"] = cfg.TextSplitMethod,
-            ["speed_factor"] = cfg.SpeedFactor,
-            ["seed"] = cfg.Seed,
-            ["repetition_penalty"] = cfg.RepetitionPenalty,
-            ["use_cuda_graph"] = cfg.UseCudaGraph,
-            ["use_flash_attention"] = cfg.UseFlashAttention,
-            ["out"] = outPath,
-        };
+            string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            string stem = "sovits_" + stamp + "_" + Sanitize(cfg.Sovits);
+            string file = stem + ".wav";
+            string outPath = Path.Combine(_outDir, file);
+            int bump = 1;
+            while (File.Exists(outPath))
+            {
+                file = stem + "_" + bump + ".wav";
+                outPath = Path.Combine(_outDir, file);
+                bump++;
+            }
 
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        (bool ok, string fileOut, double seconds, int rate, string message) = await _engine
-            .TtsAsync(req, 1800000, ct).ConfigureAwait(false);
-        watch.Stop();
-        if (!ok)
-        {
-            SetJob("tts", "error", _job.File, message, 0, 0, watch.ElapsedMilliseconds);
-            return (false, message);
+            try
+            {
+                Directory.CreateDirectory(_outDir);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                SetJob("tts", "error", "", "建产物目录失败：" + ex.Message, 0, 0, 0);
+                return (false, "建产物目录失败：" + ex.Message);
+            }
+
+            SetJob("tts", "running", file, "合成中…", 0, 0, 0);
+            var req = new JsonObject
+            {
+                ["op"] = "tts",
+                ["text"] = cfg.Text,
+                ["text_lang"] = cfg.TextLang,
+                ["ref_audio_path"] = cfg.RefAudioPath,
+                ["prompt_text"] = cfg.PromptText,
+                ["prompt_lang"] = cfg.PromptLang,
+                ["top_k"] = cfg.TopK,
+                ["top_p"] = cfg.TopP,
+                ["temperature"] = cfg.Temperature,
+                ["text_split_method"] = cfg.TextSplitMethod,
+                ["speed_factor"] = cfg.SpeedFactor,
+                ["seed"] = cfg.Seed,
+                ["repetition_penalty"] = cfg.RepetitionPenalty,
+                ["use_cuda_graph"] = cfg.UseCudaGraph,
+                ["use_flash_attention"] = cfg.UseFlashAttention,
+                ["out"] = outPath,
+            };
+
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            (bool ok, string fileOut, double seconds, int rate, string message) = await _engine
+                .TtsAsync(req, 1800000, ct).ConfigureAwait(false);
+            watch.Stop();
+            if (!ok)
+            {
+                SetJob("tts", "error", _job.File, message, 0, 0, watch.ElapsedMilliseconds);
+                return (false, message);
+            }
+
+            string name = Path.GetFileName(fileOut);
+            SetJob("tts", "done", name, message, seconds, rate, watch.ElapsedMilliseconds);
+            return (true, message);
         }
-
-        string name = Path.GetFileName(fileOut);
-        SetJob("tts", "done", name, message, seconds, rate, watch.ElapsedMilliseconds);
-        return (true, message);
+        finally
+        {
+            _runGate.Release();
+        }
     }
 
     /// <summary>停掉常驻引擎（把显存还回去）。</summary>
@@ -638,16 +1024,30 @@ public sealed class SoVitsService
             {
                 loaded.PythonPath = defaults.PythonPath;
             }
+            else
+            {
+                loaded.PythonPath = NormalizePath(loaded.PythonPath);
+            }
 
             if (string.IsNullOrWhiteSpace(loaded.ScriptPath))
             {
                 loaded.ScriptPath = defaults.ScriptPath;
+            }
+            else
+            {
+                loaded.ScriptPath = NormalizePath(loaded.ScriptPath);
             }
 
             if (string.IsNullOrWhiteSpace(loaded.ModelsRoot))
             {
                 loaded.ModelsRoot = defaults.ModelsRoot;
             }
+            else
+            {
+                loaded.ModelsRoot = NormalizePath(loaded.ModelsRoot);
+            }
+
+            loaded.RefAudioPath = NormalizePath(loaded.RefAudioPath);
 
             if (string.IsNullOrWhiteSpace(loaded.Device))
             {

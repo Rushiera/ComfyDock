@@ -78,13 +78,14 @@ public static class SoVitsCli
         }
 
         string body = string.IsNullOrWhiteSpace(text) ? "你好，这是 GPT-SoVITS v5 的自检。" : text;
+        string refPath = SoVitsService.NormalizePath(refAudio);
         string outPath = Path.Combine(dir, "selftest_sovits.wav");
         var req = new JsonObject
         {
             ["op"] = "tts",
             ["text"] = body,
             ["text_lang"] = string.IsNullOrWhiteSpace(textLang) ? "zh" : textLang,
-            ["ref_audio_path"] = refAudio ?? "",
+            ["ref_audio_path"] = refPath,
             ["prompt_text"] = promptText ?? "",
             ["prompt_lang"] = string.IsNullOrWhiteSpace(promptLang) ? "zh" : promptLang,
             ["top_k"] = 15,
